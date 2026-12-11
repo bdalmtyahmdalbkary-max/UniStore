@@ -1,0 +1,49 @@
+name: unistore
+description: UniStore – Smart University Store (Flutter client for the UniStore Laravel API).
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  # `withValues` / `toARGB32` used by the theme require Flutter 3.27 (Dart 3.6).
+  sdk: ">=3.6.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  http: ^1.2.2
+  shared_preferences: ^2.3.2
+  flutter_localizations:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+  flutter_launcher_icons: ^0.14.1
+  flutter_native_splash: ^2.4.1
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/icon/app_icon.png
+
+# App launcher icon – replaces the default Flutter icon.
+# Run: dart run flutter_launcher_icons
+# Android is the delivery target for this project, so only it is generated.
+flutter_launcher_icons:
+  android: "launcher_icon"
+  ios: false
+  image_path: "assets/icon/app_icon.png"
+  min_sdk_android: 21
+  adaptive_icon_background: "#1F2A6B"
+  adaptive_icon_foreground: "assets/icon/app_icon.png"
+
+# Native splash – an animated in-app splash then takes over.
+# Run: dart run flutter_native_splash:create
+flutter_native_splash:
+  color: "#1F2A6B"
+  image: assets/icon/app_icon.png
+  android_12:
+    icon_background_color: "#1F2A6B"
+    image: assets/icon/app_icon.png

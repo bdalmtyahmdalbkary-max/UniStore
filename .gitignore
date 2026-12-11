@@ -1,0 +1,28 @@
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Laravel / PHP
+/vendor/
+/node_modules/
+/storage/*.key
+/storage/logs/*.log
+/.env
+.phpunit.result.cache
+.phpunit.cache/
+/.php-cs-fixer.cache
+
+# Flutter / Dart
+.dart_tool/
+.packages
+.pub-cache/
+.pub/
+/build/
+/coverage/
+*.iml
+.idea/
+.vscode/
+
+# Editors
+*.swp
+*~
