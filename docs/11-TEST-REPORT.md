@@ -24,6 +24,7 @@
 | 14 | `Frontend/pubspec.yaml` | `sdk: >=3.4.0` مع استخدام `withValues` / `toARGB32` | فشل ترجمة على Flutter أقدم من 3.27 | رُفع الحد إلى `>=3.6.0` مع توثيق السبب |
 | 15 | `Frontend/lib/widgets/common_widgets.dart` | زر إعادة المحاولة مكتوب بـ `okButtonLabel` | يظهر "OK" بدل "إعادة المحاولة" | `AppLocalizations.retry` |
 | 16 | `Frontend/lib/core/constants/app_constants.dart` | سبلاش 2.2 ثانية | إحساس بالبطء عند كل تشغيل | 1.6 ثانية مع بقاء حركة الظهور |
+| 17 | `Frontend/android/` | **Gradle Wrapper ناقص** (`gradlew`, `gradlew.bat`, `gradle-wrapper.jar`)، وكان `android/.gitignore` يتجاهل الـjar فلا يصل إلى المستودع | `./gradlew assembleDebug` يفشل على أي جهاز: لا يوجد سكربت تشغيل ولا JAR موثوق | أُعيدت الملفات الثلاثة: `gradlew` (755)، `gradlew.bat`، و`gradle-wrapper.jar` الرسمي لـ 8.7 ببصمة SHA-256 مطابقة، مع إزالة قاعدة التجاهل وضبط المصفوفة AGP 8.3.2 / Kotlin 1.9.24 / Java 17 |
 
 ---
 

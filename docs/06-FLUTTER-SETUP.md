@@ -114,13 +114,21 @@ dart run flutter_native_splash:create
 flutter run
 ```
 
-أول تشغيل ينشئ ملفات المنصّة (`ios/`, `android/`) تلقائياً. إن لم تكن موجودة:
+> مجلد `android/` مضمّن كاملاً في المشروع (Gradle Wrapper + Manifest + `MainActivity.kt` + الموارد + الأيقونات)، فلا حاجة إلى `flutter create` إطلاقاً. تشغيل `flutter create .` قد يستبدل ملفات المنصّة الموجودة — تجنّبه.
 
-```bash
-flutter create . --org app.unistore --platforms=android,ios
-```
+### مصفوفة الإصدارات في `android/`
 
-ثم أعد أوامر الأيقونة والـSplash.
+| المكوّن | الإصدار | ملاحظة |
+|---------|---------|--------|
+| Gradle | 8.7 | `gradle/wrapper/gradle-wrapper.properties` |
+| Android Gradle Plugin | 8.3.2 | يتطلب Gradle ≥ 8.4 و JDK 17 |
+| Kotlin | 1.9.24 | `settings.gradle` |
+| Java / jvmTarget | 17 | AGP 8.x يرفض ما دونه |
+| compileSdk / targetSdk | من Flutter SDK | `flutter.compileSdkVersion` |
+| minSdk | 21 | `app/build.gradle` |
+| applicationId | `com.unistore.app` | مطابق لـ`namespace` وحزمة `MainActivity.kt` |
+
+**ملفات الـWrapper مضمّنة ومتتبَّعة في Git:** `gradlew` و`gradlew.bat` و`gradle/wrapper/gradle-wrapper.jar` (تم التحقق من بصمتها SHA-256 مقابل `services.gradle.org`). لا تحذفها من `.gitignore`.
 
 ## ٧. البناء
 
@@ -136,6 +144,13 @@ flutter build appbundle --release
 ```
 
 > نشر التطبيق على Google Play أو توقيع نسخة متجر غير مضمّن في هذا التسليم.
+
+**التحقق من بيئة البناء أولاً:**
+
+```bash
+flutter doctor -v      # يجب أن تظهر ✓ لـ Flutter و Android toolchain
+java -version          # يجب أن يكون 17
+```
 
 ## ٨. هيكل التنقّل
 
@@ -163,6 +178,8 @@ SplashScreen
 | الصور لا تظهر | تأكد من `APP_URL` في `.env` وأن الصور موجودة في `Backend/public/products` |
 | `ClientException: Cleartext HTTP not permitted` | أضف `usesCleartextTraffic` أو استخدم HTTPS |
 | الأيقونة لم تتغير | أعد `dart run flutter_launcher_icons` و`flutter clean` ثم أعد البناء |
-| `CocoaPods` على macOS | `cd ios && pod install` |
 | خط عربي غير واضح | أضف ملف `Cairo.ttf` إلى `assets/fonts` وسجّله في `pubspec.yaml: fonts:` |
-| Gradle sync يفشل | `flutter clean && flutter pub get` ثم أعد التشغيل |
+| Gradle sync يفشل | تأكد من JDK 17: `flutter doctor -v`، ثم `flutter clean && flutter pub get` |
+| `Unsupported class file major version` | JDK أعلى/أدنى من 17 — اضبط `JAVA_HOME` على JDK 17 |
+| `Could not find gradle-wrapper.jar` | الملف مضمّن؛ تأكد أن `android/gradle/wrapper/gradle-wrapper.jar` موجود وليس متجاهَلاً في Git |
+| `MinSdkVersion` / `compileSdk` قديم | استخدم Flutter 3.27+ (المشروع يتطلب Dart ≥ 3.6) |
