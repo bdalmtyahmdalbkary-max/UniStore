@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/constants/app_constants.dart';
 import '../../core/services/api_client.dart';
 import '../../core/state/app_state.dart';
 import '../../core/theme/app_colors.dart';
@@ -48,6 +49,14 @@ class _CartScreenState extends State<CartScreen> {
         _loading = false;
       });
     }
+  }
+
+  /// Stock and the server-side per-line ceiling, whichever is lower.
+  int _lineLimit(CartLine line) {
+    final ceiling = line.product.stock < AppConstants.maxCartQuantity
+        ? line.product.stock
+        : AppConstants.maxCartQuantity;
+    return ceiling < 1 ? 1 : ceiling;
   }
 
   Future<void> _changeQuantity(CartLine line, int quantity) async {
@@ -228,9 +237,7 @@ class _CartScreenState extends State<CartScreen> {
                                 ),
                                 _StepButton(
                                   icon: Icons.add_rounded,
-                                  enabled: !busy &&
-                                      line.quantity <
-                                          (line.product.stock > 20 ? 20 : line.product.stock),
+                                  enabled: !busy && line.quantity < _lineLimit(line),
                                   onPressed: () => _changeQuantity(line, line.quantity + 1),
                                 ),
                                 const Spacer(),

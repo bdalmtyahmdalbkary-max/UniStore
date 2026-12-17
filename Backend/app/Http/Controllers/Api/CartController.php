@@ -21,6 +21,7 @@ class CartController extends Controller
     {
         $product = Product::query()->active()->findOrFail($request->validated('product_id'));
         $quantity = (int) ($request->validated('quantity') ?? 1);
+        $maxQuantity = $this->maxQuantity();
 
         if ($product->stock <= 0) {
             return $this->fail('cart.out_of_stock', 'This product is currently out of stock.', 422);
@@ -33,6 +34,14 @@ class CartController extends Controller
 
         $requested = ($item->exists ? $item->quantity : 0) + $quantity;
 
+        if ($requested > $maxQuantity) {
+            return $this->fail(
+                'cart.quantity_exceeded',
+                "You cannot add more than {$maxQuantity} units of one product.",
+                422
+            );
+        }
+
         if ($requested > $product->stock) {
             return $this->fail(
                 'cart.stock_exceeded',
@@ -41,7 +50,7 @@ class CartController extends Controller
             );
         }
 
-        $item->quantity = min($requested, 20);
+        $item->quantity = min($requested, $maxQuantity);
         $item->save();
 
         return $this->ok(
@@ -54,11 +63,14 @@ class CartController extends Controller
 
     public function update(Request $request, Product $product): JsonResponse
     {
+        $maxQuantity = $this->maxQuantity();
+
         $data = $request->validate([
-            'quantity' => ['required', 'integer', 'min:1', 'max:20'],
+            'quantity' => ['required', 'integer', 'min:1', 'max:'.$maxQuantity],
         ], [
             'quantity.required' => 'Please provide the new quantity.',
             'quantity.min' => 'Use the remove action to delete a product from the cart.',
+            'quantity.max' => "You cannot add more than {$maxQuantity} units of one product.",
         ]);
 
         $item = CartItem::query()
@@ -95,6 +107,12 @@ class CartController extends Controller
         }
 
         return $this->ok('cart.deleted', $this->cartPayload($request), 'Product removed from your cart.');
+    }
+
+    /** Configured per-line ceiling, mirrored by the Flutter client. */
+    private function maxQuantity(): int
+    {
+        return max(1, (int) config('unistore.cart.max_quantity', 20));
     }
 
     /**

@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 class PasswordResetCode extends Model
@@ -53,26 +54,49 @@ class PasswordResetCode extends Model
         return $this->attempts >= (int) config('unistore.otp.max_attempts', 5);
     }
 
+    /**
+     * Constant-time comparison against the bcrypt hash. [Hash::check] also
+     * protects the comparison itself, so a wrong guess leaks no timing signal.
+     */
     public function matchesCode(string $code): bool
     {
-        return hash_equals($this->code_hash, hash('sha256', $code));
+        return Hash::check($code, $this->code_hash);
     }
 
     /**
      * Issues a single-use reset token after a successful code verification.
      * Only the hash is persisted; the plaintext is returned once to the client.
+     *
+     * The conditional `whereNull('consumed_at')` update makes the exchange
+     * atomic, so two concurrent verifications cannot both receive a token.
+     * Returns null when the code was already consumed.
      */
-    public function issueResetToken(): string
+    public function issueResetToken(): ?string
     {
         $plain = Str::random(64);
+        $expiresAt = Carbon::now()->addMinutes(
+            (int) config('unistore.otp.reset_token_minutes', 15)
+        );
+
+        $affected = static::query()
+            ->whereKey($this->getKey())
+            ->whereNull('consumed_at')
+            ->update([
+                'consumed_at' => Carbon::now(),
+                'reset_token_hash' => hash('sha256', $plain),
+                'reset_token_expires_at' => $expiresAt,
+                'updated_at' => Carbon::now(),
+            ]);
+
+        if ($affected === 0) {
+            return null;
+        }
 
         $this->forceFill([
             'consumed_at' => Carbon::now(),
             'reset_token_hash' => hash('sha256', $plain),
-            'reset_token_expires_at' => Carbon::now()->addMinutes(
-                (int) config('unistore.otp.reset_token_minutes', 15)
-            ),
-        ])->save();
+            'reset_token_expires_at' => $expiresAt,
+        ])->syncOriginal();
 
         return $plain;
     }

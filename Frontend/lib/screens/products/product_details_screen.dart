@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/constants/app_constants.dart';
 import '../../core/services/api_client.dart';
 import '../../core/state/app_state.dart';
 import '../../core/theme/app_colors.dart';
@@ -97,7 +98,9 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
         ),
       );
 
-      app.refreshProfile().catchError((_) {});
+      // The profile counter follows the heart instantly; the server remains the
+      // source of truth on the next refresh.
+      app.adjustCounters(favoritesDelta: _detail!.product.isFavorite ? 1 : -1);
     } on ApiException catch (error) {
       messenger.showSnackBar(SnackBar(content: Text(error.message)));
     } finally {
@@ -121,7 +124,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
       if (!mounted) return;
 
       messenger.showSnackBar(SnackBar(content: Text(l10n.addedToCart)));
-      app.refreshProfile().catchError((_) {});
+      app.adjustCounters(cartDelta: _quantity);
     } on ApiException catch (error) {
       messenger.showSnackBar(SnackBar(content: Text(error.message)));
     } finally {
@@ -330,7 +333,9 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                       const Spacer(),
                       _QuantityStepper(
                         value: _quantity,
-                        max: product.stock > 20 ? 20 : product.stock,
+                        max: product.stock < AppConstants.maxCartQuantity
+                            ? product.stock
+                            : AppConstants.maxCartQuantity,
                         onChanged: (value) => setState(() => _quantity = value),
                       ),
                     ],

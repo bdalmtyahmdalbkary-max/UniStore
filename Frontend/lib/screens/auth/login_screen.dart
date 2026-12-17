@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../core/services/api_client.dart';
 import '../../core/state/app_state.dart';
-import '../../core/theme/app_colors.dart';
 import '../../core/utils/app_localizations.dart';
 import '../../core/utils/validators.dart';
 import '../../widgets/brand_widgets.dart';
@@ -54,7 +53,12 @@ class _LoginScreenState extends State<LoginScreen> {
       );
     } on ApiException catch (error) {
       if (!mounted) return;
-      setState(() => _error = error.message);
+
+      setState(() {
+        // Laravel returns the actionable message on the `email` field for
+        // credential failures; fall back to the envelope message otherwise.
+        _error = error.errorFor('email') ?? error.message;
+      });
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -151,33 +155,6 @@ class _LoginScreenState extends State<LoginScreen> {
                           child: Text(l10n.signUpLink),
                         ),
                       ],
-                    ),
-                    const SizedBox(height: 18),
-                    Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: AppColors.accentSoft,
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.info_outline_rounded,
-                              size: 18, color: AppColors.warning),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              l10n.isArabic
-                                  ? 'حساب تجريبي: student@unistore.app / Password123'
-                                  : 'Demo account: student@unistore.app / Password123',
-                              style: const TextStyle(
-                                fontSize: 12.5,
-                                color: AppColors.warning,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
                     ),
                   ],
                 ),

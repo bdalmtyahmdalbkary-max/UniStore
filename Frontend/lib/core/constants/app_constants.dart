@@ -21,5 +21,9 @@ abstract final class AppConstants {
 
   static const String supportEmail = 'support@unistore.app';
 
+  /// Per-line cart ceiling. Matches `config('unistore.cart.max_quantity')` in
+  /// Laravel so the stepper never offers a quantity the API will reject.
+  static const int maxCartQuantity = 20;
+
   static const List<Locale> supportedLocales = [Locale('ar'), Locale('en')];
 }

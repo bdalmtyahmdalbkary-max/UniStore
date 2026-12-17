@@ -129,6 +129,9 @@ class _ProductsScreenState extends State<ProductsScreen> {
         _loading = false;
         _loadingMore = false;
         _hasError = true;
+
+        // The failed page was pre-incremented so the retry must not skip it.
+        if (_page > 1) _page -= 1;
       });
     }
   }
@@ -260,7 +263,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
       );
     }
 
-    if (_hasError) {
+    // A failed "load more" must not wipe the page the student is reading.
+    if (_hasError && _products.isEmpty) {
       return ErrorState(message: _error ?? l10n.somethingWentWrong, onRetry: () => _load(reset: true));
     }
 

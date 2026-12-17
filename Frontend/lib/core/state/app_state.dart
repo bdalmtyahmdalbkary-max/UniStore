@@ -131,7 +131,26 @@ class AppState extends ChangeNotifier {
     return updated;
   }
 
-  /// Keeps the profile counters in sync after favourite/cart mutations.
+  /// Keeps the profile counters in sync after favourite / cart mutations.
+  ///
+  /// Adjusting them locally avoids a `GET /profile` round trip on every tap;
+  /// the next `refreshProfile()` still reconciles with the server.
+  void adjustCounters({int favoritesDelta = 0, int cartDelta = 0}) {
+    final current = _user;
+    if (current == null) return;
+
+    final favorites = current.favoritesCount + favoritesDelta;
+    final cartItems = current.cartItemsCount + cartDelta;
+
+    applyUser(
+      current.copyWith(
+        favoritesCount: favorites < 0 ? 0 : favorites,
+        cartItemsCount: cartItems < 0 ? 0 : cartItems,
+      ),
+    );
+  }
+
+  /// Replaces the cached user after a profile edit or a fresh API read.
   void applyUser(AppUser updated) {
     _user = updated;
     _storage.saveUser(updated);

@@ -34,6 +34,12 @@ class ApiException implements Exception {
     return messages.first;
   }
 
+  /// Builds a network-level failure with a message the UI can show directly.
+  /// Kept in one place so every transport error reads the same way.
+  factory ApiException.network({required String code, required String message}) {
+    return ApiException(message: message, code: code, isNetworkError: true);
+  }
+
   @override
   String toString() => 'ApiException($statusCode, $code): $message';
 }
@@ -142,22 +148,19 @@ class ApiClient {
       final streamed = await _client.send(request).timeout(AppConstants.requestTimeout);
       response = await http.Response.fromStream(streamed);
     } on TimeoutException {
-      throw ApiException(
-        message: 'The request timed out. Please try again.',
+      throw ApiException.network(
         code: 'network.timeout',
-        isNetworkError: true,
+        message: 'The request timed out. Please try again.',
       );
     } on SocketException {
-      throw ApiException(
-        message: 'Cannot reach the server. Check your connection and that the Laravel API is running.',
+      throw ApiException.network(
         code: 'network.unreachable',
-        isNetworkError: true,
+        message: 'Cannot reach the server. Check your connection and that the Laravel API is running.',
       );
     } on http.ClientException {
-      throw ApiException(
-        message: 'The network request failed. Please try again.',
+      throw ApiException.network(
         code: 'network.failed',
-        isNetworkError: true,
+        message: 'The network request failed. Please try again.',
       );
     }
 

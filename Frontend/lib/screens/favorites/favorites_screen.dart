@@ -49,10 +49,15 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
     }
   }
 
-  Future<void> _onFavoriteChanged(Product updated) async {
-    // Removing a favourite here should drop the card from the list.
+  /// Removed favourites leave the list immediately and the counter follows.
+  void _onFavoriteChanged(Product updated) {
+    final removed = _products.any((item) => item.id == updated.id);
+
     setState(() => _products = _products.where((item) => item.id != updated.id).toList());
-    AppScope.of(context, listen: false).refreshProfile().catchError((_) {});
+
+    if (removed) {
+      AppScope.of(context, listen: false).adjustCounters(favoritesDelta: -1);
+    }
   }
 
   @override

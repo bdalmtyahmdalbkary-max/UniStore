@@ -28,18 +28,23 @@ class _VerifyCodeScreenState extends State<VerifyCodeScreen> {
   bool _loading = false;
   bool _resending = false;
   String? _error;
-  int _cooldown = 0;
+  int _cooldown = 60;
   Timer? _timer;
 
   @override
   void initState() {
     super.initState();
-    _startCooldown();
+    _startTicker();
   }
 
+  /// Restart the resend cooldown after a successful "resend" request.
   void _startCooldown() {
-    _timer?.cancel();
     setState(() => _cooldown = 60);
+    _startTicker();
+  }
+
+  void _startTicker() {
+    _timer?.cancel();
 
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (!mounted) {

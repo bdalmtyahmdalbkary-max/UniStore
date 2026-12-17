@@ -16,9 +16,11 @@ class CartStoreRequest extends FormRequest
      */
     public function rules(): array
     {
+        $maxQuantity = max(1, (int) config('unistore.cart.max_quantity', 20));
+
         return [
             'product_id' => ['required', 'integer', 'exists:products,id'],
-            'quantity' => ['nullable', 'integer', 'min:1', 'max:20'],
+            'quantity' => ['nullable', 'integer', 'min:1', 'max:'.$maxQuantity],
         ];
     }
 
@@ -27,11 +29,13 @@ class CartStoreRequest extends FormRequest
      */
     public function messages(): array
     {
+        $maxQuantity = max(1, (int) config('unistore.cart.max_quantity', 20));
+
         return [
             'product_id.required' => 'Please choose a product to add.',
             'product_id.exists' => 'This product is no longer available.',
             'quantity.min' => 'The quantity must be at least 1.',
-            'quantity.max' => 'You cannot add more than 20 units of one product.',
+            'quantity.max' => "You cannot add more than {$maxQuantity} units of one product.",
         ];
     }
 }

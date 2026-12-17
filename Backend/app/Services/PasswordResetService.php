@@ -41,7 +41,10 @@ class PasswordResetService
             return PasswordResetCode::create([
                 'user_id' => $user->id,
                 'email' => $email,
-                'code_hash' => hash('sha256', $code),
+                // A 6-digit code has only 10^6 possibilities, so an unsalted
+                // digest would be trivially reversible. bcrypt keeps a leaked
+                // table from revealing usable codes.
+                'code_hash' => Hash::make($code),
                 'attempts' => 0,
                 'expires_at' => Carbon::now()->addMinutes(
                     (int) config('unistore.otp.expires_minutes', 10)
@@ -64,17 +67,24 @@ class PasswordResetService
             ->latest('id')
             ->first();
 
-        $cooldown = (int) config('unistore.otp.resend_cooldown_seconds', 60);
+        $cooldown = max(0, (int) config('unistore.otp.resend_cooldown_seconds', 60));
 
-        if ($latest !== null && $latest->created_at->addSeconds($cooldown)->isFuture()) {
-            $wait = (int) ceil(Carbon::now()->diffInSeconds($latest->created_at->copy()->addSeconds($cooldown)));
+        if ($latest !== null && $cooldown > 0) {
+            // Never mutate the cast attribute: the wait window must be derived
+            // from the original creation time, otherwise every resend attempt
+            // would push the cooldown further into the future.
+            $availableAt = $latest->created_at->copy()->addSeconds($cooldown);
 
-            throw ApiException::make(
-                'otp.cooldown',
-                "Please wait {$wait} seconds before requesting a new code.",
-                429,
-                ['retry_after' => max(1, $wait)]
-            );
+            if ($availableAt->isFuture()) {
+                $wait = max(1, $availableAt->getTimestamp() - Carbon::now()->getTimestamp());
+
+                throw ApiException::make(
+                    'otp.cooldown',
+                    "Please wait {$wait} seconds before requesting a new code.",
+                    429,
+                    ['retry_after' => $wait]
+                );
+            }
         }
 
         return $this->sendCode($email);
@@ -88,9 +98,10 @@ class PasswordResetService
      */
     public function verifyCode(string $email, string $code): array
     {
+        $maxAttempts = max(1, (int) config('unistore.otp.max_attempts', 5));
         $record = $this->findPendingCode($email);
 
-        if ($record->attempts >= (int) config('unistore.otp.max_attempts', 5)) {
+        if ($record->attempts >= $maxAttempts) {
             throw ApiException::make(
                 'otp.attempts_exceeded',
                 'Too many incorrect attempts. Please request a new verification code.',
@@ -99,12 +110,11 @@ class PasswordResetService
         }
 
         if (! $record->matchesCode($code)) {
+            // Counted outside a transaction: a thrown exception must not roll
+            // the increment back, otherwise attempts could never be exhausted.
             $record->increment('attempts');
 
-            $remaining = max(
-                0,
-                (int) config('unistore.otp.max_attempts', 5) - $record->attempts
-            );
+            $remaining = max(0, $maxAttempts - (int) $record->attempts);
 
             throw ApiException::make(
                 'otp.invalid',
@@ -117,6 +127,16 @@ class PasswordResetService
         }
 
         $plainToken = $record->issueResetToken();
+
+        if ($plainToken === null) {
+            // Another request consumed the same code between the read and the
+            // update; the conditional update above guarantees a single winner.
+            throw ApiException::make(
+                'otp.not_requested',
+                'No active verification code was found. Please request a new one.',
+                422
+            );
+        }
 
         return [
             'reset_token' => $plainToken,

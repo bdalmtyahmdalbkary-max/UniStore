@@ -102,4 +102,37 @@ class FavoriteAndCartTest extends TestCase
             ->assertStatus(422)
             ->assertJsonPath('code', 'cart.out_of_stock');
     }
+
+    public function test_the_per_line_quantity_ceiling_follows_the_configuration(): void
+    {
+        config(['unistore.cart.max_quantity' => 4]);
+
+        $user = User::factory()->create();
+        $product = $this->product(50);
+        Sanctum::actingAs($user);
+
+        $this->postJson('/api/cart', ['product_id' => $product->id, 'quantity' => 3])
+            ->assertCreated();
+
+        // Adding two more would exceed the configured ceiling of four.
+        $this->postJson('/api/cart', ['product_id' => $product->id, 'quantity' => 2])
+            ->assertStatus(422)
+            ->assertJsonPath('code', 'cart.quantity_exceeded');
+
+        $this->patchJson("/api/cart/{$product->id}", ['quantity' => 5])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('quantity');
+    }
+
+    public function test_an_empty_cart_still_reports_a_currency(): void
+    {
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+
+        $this->getJson('/api/cart')
+            ->assertOk()
+            ->assertJsonPath('data.summary.items_count', 0)
+            ->assertJsonPath('data.summary.currency', 'SAR')
+            ->assertJsonCount(0, 'data.items');
+    }
 }

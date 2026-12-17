@@ -119,4 +119,78 @@ class PasswordResetTest extends TestCase
             'code' => '123456',
         ])->assertStatus(422)->assertJsonPath('code', 'otp.expired');
     }
+
+    public function test_the_stored_otp_is_a_bcrypt_hash_and_never_the_plain_code(): void
+    {
+        Notification::fake();
+        $user = User::factory()->create(['email' => 'hashed@unistore.app']);
+
+        $this->postJson('/api/auth/forgot-password', ['email' => $user->email])->assertOk();
+
+        $code = null;
+        Notification::assertSentTo(
+            $user,
+            PasswordResetCodeNotification::class,
+            function (PasswordResetCodeNotification $notification) use (&$code): bool {
+                $code = $notification->code;
+
+                return true;
+            }
+        );
+
+        $record = PasswordResetCode::where('email', $user->email)->firstOrFail();
+
+        $this->assertMatchesRegularExpression('/^\d{6}$/', (string) $code);
+        $this->assertNotSame($code, $record->code_hash);
+        $this->assertStringStartsWith('$2y$', $record->code_hash);
+        $this->assertTrue(Hash::check((string) $code, $record->code_hash));
+    }
+
+    public function test_resending_uses_the_original_creation_time_for_the_cooldown(): void
+    {
+        Notification::fake();
+        config(['unistore.otp.resend_cooldown_seconds' => 120]);
+
+        $user = User::factory()->create(['email' => 'cooldown@unistore.app']);
+
+        $this->postJson('/api/auth/forgot-password', ['email' => $user->email])->assertOk();
+
+        $first = PasswordResetCode::where('email', $user->email)->firstOrFail();
+
+        // A resend inside the window is refused with a retry hint.
+        $this->postJson('/api/auth/resend-code', ['email' => $user->email])
+            ->assertStatus(429)
+            ->assertJsonPath('code', 'otp.cooldown');
+
+        // Time passing must not extend the window: after the original 120s the
+        // resend succeeds instead of counting from the failed attempt.
+        $this->travelTo(now()->addSeconds(130));
+
+        $this->postJson('/api/auth/resend-code', ['email' => $user->email])
+            ->assertOk()
+            ->assertJsonPath('code', 'otp.resent');
+
+        $this->assertSame(2, PasswordResetCode::where('email', $user->email)->count());
+        $this->assertNotNull($first->fresh()->consumed_at);
+    }
+
+    public function test_a_wrong_code_consumes_an_attempt_and_reports_the_remainder(): void
+    {
+        Notification::fake();
+        config(['unistore.otp.max_attempts' => 3]);
+
+        $user = User::factory()->create(['email' => 'attempts@unistore.app']);
+
+        $this->postJson('/api/auth/forgot-password', ['email' => $user->email])->assertOk();
+
+        $this->postJson('/api/auth/verify-code', [
+            'email' => $user->email,
+            'code' => '999999',
+        ])->assertStatus(422)->assertJsonPath('code', 'otp.invalid');
+
+        $this->assertSame(
+            1,
+            PasswordResetCode::where('email', $user->email)->firstOrFail()->attempts
+        );
+    }
 }
