@@ -23,7 +23,7 @@ FLUSH PRIVILEGES;"
 
 ## ٢. ربط Laravel
 
-في `Backend/.env`:
+في `backend/.env`:
 
 ```env
 DB_CONNECTION=mysql

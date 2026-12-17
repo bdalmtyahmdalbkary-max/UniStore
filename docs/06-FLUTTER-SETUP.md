@@ -168,14 +168,14 @@ SplashScreen
 ## ٩. الأصول والصور
 
 - أيقونة التطبيق: `assets/icon/app_icon.png` (مدرجة في `pubspec.yaml`).
-- صور المنتجات تأتي من الـAPI (`image_url`) وتُخزَّن في `Backend/public/products/` — لا صور منتجات ثابتة في التطبيق.
+- صور المنتجات تأتي من الـAPI (`image_url`) وتُخزَّن في `backend/public/products/` — لا صور منتجات ثابتة في التطبيق.
 
 ## ١٠. مشاكل شائعة
 
 | المشكلة | الحل |
 |---------|------|
 | `SocketException: Connection refused` | الـBackend غير مشغّل أو `API_BASE_URL` خاطئ (استخدم `10.0.2.2` من المحاكي) |
-| الصور لا تظهر | تأكد من `APP_URL` في `.env` وأن الصور موجودة في `Backend/public/products` |
+| الصور لا تظهر | تأكد من `APP_URL` في `.env` وأن الصور موجودة في `backend/public/products` |
 | `ClientException: Cleartext HTTP not permitted` | أضف `usesCleartextTraffic` أو استخدم HTTPS |
 | الأيقونة لم تتغير | أعد `dart run flutter_launcher_icons` و`flutter clean` ثم أعد البناء |
 | خط عربي غير واضح | أضف ملف `Cairo.ttf` إلى `assets/fonts` وسجّله في `pubspec.yaml: fonts:` |

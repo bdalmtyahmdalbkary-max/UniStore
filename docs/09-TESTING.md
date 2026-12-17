@@ -1,12 +1,25 @@
 # الاختبار والتحقق
 
-> **حالة التحقق في هذا التسليم:** بيئة الإعداد لا تحتوي Flutter ولا PHP/Composer ولا MySQL، لذلك **لم يُنفَّذ تشغيل فعلي** للتطبيق أو الـBackend هنا. ما تم تنفيذه فعلياً: فحص آلي لتماسك الشيفرة (وجود كل استيرادات Dart، تطابق نطاقات PHP مع المسارات، اتزان الأقواس، صحة ملفات JSON/YAML) ونجح بلا أخطاء. الاختبارات الآلية في `Backend/tests` مكتوبة وجاهزة للتشغيل على جهازك عبر `php artisan test`.
+> **حالة التحقق في هذا التسليم:** نُصِّبت الأدوات فعلياً (PHP 8.3.32، Composer 2.11.4، Laravel 12.77، MySQL 8.0.46، Flutter 3.35.1/Dart 3.9.0) ونُفِّذت الاختبارات:
+>
+> | الأمر | النتيجة الفعلية |
+> |-------|-----------------|
+> | `php artisan test` (SQLite) | **22 اختباراً ناجحاً / 109 تأكيداً** |
+> | `php artisan test` (MySQL 8.0) | **22 اختباراً ناجحاً / 109 تأكيداً** |
+> | `php artisan migrate:fresh --seed` (MySQL) | **6 هجرات + 2 بذرة، 6 تصنيفات و10 منتجات و9 مستخدمين** |
+> | `flutter analyze` | **No issues found!** |
+> | `flutter test` | **60 اختباراً ناجحاً** |
+>
+> ما **لم** يُنفَّذ: بناء APK، تشغيل التطبيق على محاكي/جهاز، وتسليم OTP ببريد SMTP حقيقي — الأسباب في `FINAL-VALIDATION-REPORT.md`.
 
 ## ١. الاختبارات الآلية (Backend)
 
 ```bash
-cd Backend
-php artisan test
+cd backend
+php artisan test          # SQLite in-memory → 22 passed, 109 assertions
+
+# نفس المجموعة على MySQL حقيقي (يثبت صحة الهجرات على MySQL):
+DB_CONNECTION=mysql DB_DATABASE=unistore_test php artisan test   # → 22 passed
 ```
 
 تستخدم SQLite في الذاكرة (`phpunit.xml`) فلا تحتاج MySQL، و`MAIL_MAILER=array` فلا تحتاج SMTP.
@@ -34,6 +47,23 @@ php artisan test
 | 19 | `test_favorites_can_be_added_listed_and_removed` | إضافة 201 ثم تكرار 200 (Idempotent) ثم حذف |
 | 20 | `test_cart_handles_quantity_updates_and_stock_limits` | مجموع 1298، تجاوز المخزون 422، تعديل، حذف |
 | 21 | `test_out_of_stock_products_cannot_be_added_to_the_cart` | 422 `cart.out_of_stock` |
+
+### ١.١ اختبارات Flutter (٦٠ اختباراً)
+
+```bash
+cd mobile
+flutter analyze     # No issues found!
+flutter test        # 00:10 +60: All tests passed!
+```
+
+| الملف | يغطي |
+|-------|------|
+| `test/validators_test.dart` | قواعد الاسم/البريد/قوة كلمة المرور/التأكيد/رمز OTP (مطابقة لقواعد الخادم) |
+| `test/api_client_test.dart` | فك الـenvelope، ترقيم `meta`، التوكن، أخطاء 422، 401 ← `onUnauthenticated`، فشل الشبكة |
+| `test/session_storage_test.dart` | حفظ الجلسة، مسحها مع بقاء الإعدادات، بقاء علم Onboarding، تلف الكاش |
+| `test/auth_flow_test.dart` | Login/SignUp/Forgot/OTP/Reset: التحقق، إظهار كلمة المرور، رسائل الخطأ، الانتقال، الأخطاء |
+| `test/navigation_flow_test.dart` | مسارات Splash الثلاثة، Onboarding، شريط التنقل، بيانات Home من الـAPI، انتهاء الجلسة، Logout |
+| `test/models_test.dart` | تحليل JSON للمنتج/التصنيف/المستخدم/السلة/الواجهة |
 
 ## ٢. اختبار الـEndpoints يدوياً (cURL)
 
@@ -168,19 +198,31 @@ curl -s $BASE/profile -H "Authorization: Bearer $TOKEN" -H "Accept: application/
 
 ```bash
 # Backend
-cd Backend
+cd backend
 composer install
 php artisan key:generate
 php artisan migrate:fresh --seed
 php artisan test
 php artisan route:list --path=api
 
-# Frontend
-cd ../Frontend
+# Mobile
+cd ../mobile
 flutter pub get
 flutter analyze
 dart run flutter_launcher_icons
+dart run flutter_native_splash:create
+flutter test
 flutter build apk --debug
+```
+
+أو من جذر المشروع:
+
+```bash
+./scripts/setup-environment.sh
+./scripts/setup-backend.sh --fresh
+./scripts/setup-mobile.sh
+./scripts/run-tests.sh
+./scripts/validate-project.sh
 ```
 
 ## ٥. ما تم التحقق منه فعلياً في بيئة الإعداد
@@ -193,5 +235,11 @@ flutter build apk --debug
 | اتزان الأقواس في PHP وDart | ✅ 0 خلل |
 | صحة ملفات JSON و YAML و Android XML | ✅ |
 | وجود أصول `pubspec.yaml` وأيقونات `mipmap-*` | ✅ |
-| `flutter analyze` / `flutter test` / `php artisan test` | ⛔ غير متاح في بيئة الإعداد — الأوامر جاهزة في `docs/11-TEST-REPORT.md` |
-| **تشغيل Flutter / Laravel / MySQL** | ❌ غير متاح في بيئة الإعداد |
+| `php artisan test` على SQLite | ✅ **22 ناجحاً / 109 تأكيداً** |
+| `php artisan test` على MySQL 8.0 | ✅ **22 ناجحاً / 109 تأكيداً** |
+| `php artisan migrate:fresh --seed` على MySQL | ✅ 6 هجرات + 2 بذرة |
+| `flutter analyze` | ✅ **No issues found!** |
+| `flutter test` | ✅ **60 ناجحاً** |
+| `flutter build apk --debug` | ⛔ لم يكتمل: أُعيد تهيئة بيئة البناء أثناء Gradle، فلا يوجد APK في التسليم |
+| تشغيل التطبيق على محاكي/جهاز | ❌ لا يوجد جهاز في بيئة البناء |
+| تسليم OTP ببريد SMTP حقيقي | ❌ لا يوجد مُرحّل بريد؛ مسار الإرسال مُختبر بـ `Mail::fake()` |

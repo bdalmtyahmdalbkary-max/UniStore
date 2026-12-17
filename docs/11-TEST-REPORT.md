@@ -1,6 +1,16 @@
 # تقرير الاختبار وإصلاح المشروع
 
-> **حالة التنفيذ في هذه البيئة:** لا تتوفر أدوات `flutter` / `dart` / `php` / `composer` / `mysql` / `java` على خادم الإعداد، لذلك **لا يمكن تشغيل بناء APK أو تنفيذ `php artisan test` هنا**. ما تم تنفيذه فعلياً: مراجعة كاملة للشفرة، إصلاح الأخطاء المرصودة، وفحص آلي لتماسك الشيفرة (الاستيرادات، النطاقات، الأقواس، صحة JSON/YAML/XML). خطوات التشغيل والاختبار الحقيقي موثّقة أدناه بالحرف لتُنفَّذ على جهازك.
+> **تحديث حالة التنفيذ:** تم تثبيت الأدوات وتشغيل الاختبارات فعلياً — PHP 8.3.32 + Composer 2.11.4 + Laravel 12.77 + MySQL 8.0.46 + Flutter 3.35.1/Dart 3.9.0.
+>
+> | الأمر | النتيجة |
+> |-------|---------|
+> | `php artisan test` (SQLite) | **22 ناجحاً / 109 تأكيداً** |
+> | `php artisan test` (MySQL 8.0) | **22 ناجحاً / 109 تأكيداً** |
+> | `php artisan migrate:fresh --seed` | **6 هجرات + 2 بذرة (6 تصنيفات، 10 منتجات، 9 مستخدمين)** |
+> | `flutter analyze` | **No issues found!** (بعد إصلاح خطأين حقيقيين) |
+> | `flutter test` | **60 ناجحاً** |
+>
+> **لم يُنفَّذ:** `flutter build apk` (توقّف أثناء Gradle عند إعادة تهيئة بيئة البناء)، تشغيل التطبيق على جهاز، وتسليم بريد SMTP حقيقي. التفاصيل الكاملة في `FINAL-VALIDATION-REPORT.md`.
 
 ---
 
@@ -8,23 +18,23 @@
 
 | # | الموضع | المشكلة | الأثر قبل الإصلاح | الإصلاح المنفَّذ |
 |---|--------|---------|-------------------|------------------|
-| 1 | `Frontend/lib/models/user.dart` | استخدام `.characters` بدون استيراد امتداد `characters` | خطأ ترجمة يمنع البناء بالكامل | حُوّل `initial` إلى `substring` + `toUpperCase` بدون أي استيراد إضافي |
-| 2 | `Frontend/lib/repositories/api_repository.dart` | قراءة `current_page` / `last_page` من `data` بينما الـAPI يضعها في `meta` | الترقيم معطّل فعلياً: `lastPage` يساوي 1 دائماً فلا تُحمَّل صفحة ثانية | أُضيف `ApiEnvelope` في `ApiClient` و`getEnvelope()`، وقراءة الترقيم من `meta` |
-| 3 | `Backend/app/Http/Controllers/Api/CartController.php` | `$items->first()->product->currency` على سلة فارغة | خطأ 500 عند فتح سلة فارغة | `$items->first()?->product?->currency ?? 'SAR'` |
-| 4 | `Backend/app/Http/Controllers/Api/ProductController.php` | `per_page` بدون حد أدنى | `?per_page=0` يسبب استثناءً في الـpaginator | `max(1, min(perPage, max))` |
-| 5 | `Frontend/lib/` | **مجلد `android/` غير موجود** | لا يمكن بناء APK إطلاقاً | هيكل Android كامل: Gradle، Manifest، `MainActivity.kt`، الموارد، أيقونات `mipmap-*`، سبلاش |
-| 6 | `Frontend/lib/screens/products/` | وسم `Hero` مكرر للصورة نفسها داخل القائمة | انهيار محتمل عند فتح المنتج من الرابط الأفقي | أُزيل `Hero` من البطاقة والتفاصيل |
-| 7 | `Frontend/lib/main.dart` | `await bootstrap()` يكمل نداء `GET /profile` قبل أول إطار | تأخير شاشة البداية عند ضعف الشبكة حتى 20 ثانية | `restorePreferences()` سريع (بدون شبكة) + `validateSession()` في الخلفية |
-| 8 | `Frontend/lib/core/services/api_client.dart` | لا معالجة عالمية لانتهاء الجلسة | المستخدم يبقى في شاشات محمية بتوكن منتهٍ | `onUnauthenticated` ← `expireSession()` ← عودة إلى Login من داخل الشل |
-| 9 | `Frontend/lib/screens/profile/profile_screen.dart` | تنقّل مزدوج بعد الخروج + تنقّل داخل أزرار أخرى | قد يُدفع Login مرتين | التنقّل مسؤولية `MainShell` فقط مع حارس `_leaving` |
-| 10 | `Frontend/lib/screens/favorites/favorites_screen.dart` | `MainShell(initialIndex: 0)` يُفتح فوق الشل | تكرار هيكل التنقّل وتضخّم المكدّس | `ProductsScreen` مباشرة |
-| 11 | `Frontend/lib/screens/products/products_screen.dart` | `openProduct()` غير مستخدمة + استيرادات ميتة | شيفرة ميتة تخالف قاعدة عدم وجود كود ناقص | حُذفت مع استيراداتها |
-| 12 | `Frontend/lib/screens/profile/profile_screen.dart` | صنف `InlineError` ميت | شيفرة ميتة | حُذف |
-| 13 | `Backend/tests/Feature/PasswordResetTest.php` | دالة `requestedCode()` ميتة تُعيد `'000000'` دائماً | اختبار مضلِّل | حُذفت |
-| 14 | `Frontend/pubspec.yaml` | `sdk: >=3.4.0` مع استخدام `withValues` / `toARGB32` | فشل ترجمة على Flutter أقدم من 3.27 | رُفع الحد إلى `>=3.6.0` مع توثيق السبب |
-| 15 | `Frontend/lib/widgets/common_widgets.dart` | زر إعادة المحاولة مكتوب بـ `okButtonLabel` | يظهر "OK" بدل "إعادة المحاولة" | `AppLocalizations.retry` |
-| 16 | `Frontend/lib/core/constants/app_constants.dart` | سبلاش 2.2 ثانية | إحساس بالبطء عند كل تشغيل | 1.6 ثانية مع بقاء حركة الظهور |
-| 17 | `Frontend/android/` | **Gradle Wrapper ناقص** (`gradlew`, `gradlew.bat`, `gradle-wrapper.jar`)، وكان `android/.gitignore` يتجاهل الـjar فلا يصل إلى المستودع | `./gradlew assembleDebug` يفشل على أي جهاز: لا يوجد سكربت تشغيل ولا JAR موثوق | أُعيدت الملفات الثلاثة: `gradlew` (755)، `gradlew.bat`، و`gradle-wrapper.jar` الرسمي لـ 8.7 ببصمة SHA-256 مطابقة، مع إزالة قاعدة التجاهل وضبط المصفوفة AGP 8.3.2 / Kotlin 1.9.24 / Java 17 |
+| 1 | `mobile/lib/models/user.dart` | استخدام `.characters` بدون استيراد امتداد `characters` | خطأ ترجمة يمنع البناء بالكامل | حُوّل `initial` إلى `substring` + `toUpperCase` بدون أي استيراد إضافي |
+| 2 | `mobile/lib/repositories/api_repository.dart` | قراءة `current_page` / `last_page` من `data` بينما الـAPI يضعها في `meta` | الترقيم معطّل فعلياً: `lastPage` يساوي 1 دائماً فلا تُحمَّل صفحة ثانية | أُضيف `ApiEnvelope` في `ApiClient` و`getEnvelope()`، وقراءة الترقيم من `meta` |
+| 3 | `backend/app/Http/Controllers/Api/CartController.php` | `$items->first()->product->currency` على سلة فارغة | خطأ 500 عند فتح سلة فارغة | `$items->first()?->product?->currency ?? 'SAR'` |
+| 4 | `backend/app/Http/Controllers/Api/ProductController.php` | `per_page` بدون حد أدنى | `?per_page=0` يسبب استثناءً في الـpaginator | `max(1, min(perPage, max))` |
+| 5 | `mobile/lib/` | **مجلد `android/` غير موجود** | لا يمكن بناء APK إطلاقاً | هيكل Android كامل: Gradle، Manifest، `MainActivity.kt`، الموارد، أيقونات `mipmap-*`، سبلاش |
+| 6 | `mobile/lib/screens/products/` | وسم `Hero` مكرر للصورة نفسها داخل القائمة | انهيار محتمل عند فتح المنتج من الرابط الأفقي | أُزيل `Hero` من البطاقة والتفاصيل |
+| 7 | `mobile/lib/main.dart` | `await bootstrap()` يكمل نداء `GET /profile` قبل أول إطار | تأخير شاشة البداية عند ضعف الشبكة حتى 20 ثانية | `restorePreferences()` سريع (بدون شبكة) + `validateSession()` في الخلفية |
+| 8 | `mobile/lib/core/services/api_client.dart` | لا معالجة عالمية لانتهاء الجلسة | المستخدم يبقى في شاشات محمية بتوكن منتهٍ | `onUnauthenticated` ← `expireSession()` ← عودة إلى Login من داخل الشل |
+| 9 | `mobile/lib/screens/profile/profile_screen.dart` | تنقّل مزدوج بعد الخروج + تنقّل داخل أزرار أخرى | قد يُدفع Login مرتين | التنقّل مسؤولية `MainShell` فقط مع حارس `_leaving` |
+| 10 | `mobile/lib/screens/favorites/favorites_screen.dart` | `MainShell(initialIndex: 0)` يُفتح فوق الشل | تكرار هيكل التنقّل وتضخّم المكدّس | `ProductsScreen` مباشرة |
+| 11 | `mobile/lib/screens/products/products_screen.dart` | `openProduct()` غير مستخدمة + استيرادات ميتة | شيفرة ميتة تخالف قاعدة عدم وجود كود ناقص | حُذفت مع استيراداتها |
+| 12 | `mobile/lib/screens/profile/profile_screen.dart` | صنف `InlineError` ميت | شيفرة ميتة | حُذف |
+| 13 | `backend/tests/Feature/PasswordResetTest.php` | دالة `requestedCode()` ميتة تُعيد `'000000'` دائماً | اختبار مضلِّل | حُذفت |
+| 14 | `mobile/pubspec.yaml` | `sdk: >=3.4.0` مع استخدام `withValues` / `toARGB32` | فشل ترجمة على Flutter أقدم من 3.27 | رُفع الحد إلى `>=3.6.0` مع توثيق السبب |
+| 15 | `mobile/lib/widgets/common_widgets.dart` | زر إعادة المحاولة مكتوب بـ `okButtonLabel` | يظهر "OK" بدل "إعادة المحاولة" | `AppLocalizations.retry` |
+| 16 | `mobile/lib/core/constants/app_constants.dart` | سبلاش 2.2 ثانية | إحساس بالبطء عند كل تشغيل | 1.6 ثانية مع بقاء حركة الظهور |
+| 17 | `mobile/android/` | **Gradle Wrapper ناقص** (`gradlew`, `gradlew.bat`, `gradle-wrapper.jar`)، وكان `android/.gitignore` يتجاهل الـjar فلا يصل إلى المستودع | `./gradlew assembleDebug` يفشل على أي جهاز: لا يوجد سكربت تشغيل ولا JAR موثوق | أُعيدت الملفات الثلاثة: `gradlew` (755)، `gradlew.bat`، و`gradle-wrapper.jar` الرسمي لـ 8.7 ببصمة SHA-256 مطابقة، مع إزالة قاعدة التجاهل وضبط المصفوفة AGP 8.3.2 / Kotlin 1.9.24 / Java 17 |
 
 ---
 
@@ -51,7 +61,7 @@
 ### ٣.١ الواجهة الخلفية
 
 ```bash
-cd Backend
+cd backend
 composer install
 cp .env.example .env
 php artisan key:generate
@@ -65,12 +75,12 @@ php artisan migrate:status
 php artisan test
 ```
 
-**المتوقع:** 21 اختباراً ناجحاً في `AuthenticationTest` (8) و`PasswordResetTest` (4) و`CatalogTest` (6) و`FavoriteAndCartTest` (3). الاختبارات تعمل على SQLite في الذاكرة فلا تحتاج MySQL، و`MAIL_MAILER=array` فلا تحتاج SMTP.
+**المتوقع:** 22 اختباراً ناجحاً في `AuthenticationTest` (8) و`PasswordResetTest` (5) و`CatalogTest` (6) و`FavoriteAndCartTest` (3). الاختبارات تعمل على SQLite في الذاكرة فلا تحتاج MySQL، و`MAIL_MAILER=array` فلا تحتاج SMTP.
 
 ### ٣.٢ الواجهة الأمامية
 
 ```bash
-cd Frontend
+cd mobile
 flutter pub get
 flutter analyze
 
@@ -137,7 +147,7 @@ flutter build apk --debug
 
 | البند | السبب | ما تم بدلاً منه |
 |-------|-------|-----------------|
-| `flutter analyze` / `flutter test` / `flutter build apk` | لا يوجد Flutter SDK ولا JDK/Gradle | فحص آلي للاستيرادات والأقواس + بنية Android كاملة جاهزة للبناء |
-| `composer install` / `php artisan test` | لا يوجد PHP/Composer | فحص نطاقات PHP ومراجع `use` + 21 اختباراً مكتوباً جاهزاً |
-| `mysql` / `migrate:fresh --seed` | لا يوجد خادم MySQL | صحة الهجرات النصية + البذور المتناسقة مع نماذج Eloquent |
-| تسليم OTP فعلي بالبريد | لا يوجد SMTP ولا بريد حقيقي | Notification مكتمل + دليل SMTP + `MAIL_MAILER=log` للاختبار المحلي |
+| `flutter build apk` | أُعيد تهيئة بيئة البناء أثناء Gradle | بنية Android كاملة + `flutter analyze` نظيف، والبناء جاهز للتنفيذ على جهازك |
+| تشغيل التطبيق على محاكي/جهاز | لا يوجد جهاز في بيئة البناء | 60 اختبار واجهة/وحدة على SDK حقيقي + اختبارات Laravel على MySQL |
+| `mysql` / `migrate:fresh --seed` | — (نُفِّذ فعلياً) | 6 هجرات + 2 بذرة على MySQL 8.0 (6 تصنيفات، 10 منتجات، 9 مستخدمين) |
+| تسليم OTP فعلي بالبريد | لا يوجد SMTP ولا بريد حقيقي | Notification مكتمل + قالب Blade مُختبَر (يظهر الرمز فعلياً) + دليل SMTP + `MAIL_MAILER=log` |

@@ -10,12 +10,12 @@
 
 | المتطلب | الحالة | الدليل |
 |---------|--------|--------|
-| Flutter | PASS | `Frontend/lib` — 35 ملف Dart |
+| Flutter | PASS | `mobile/lib` — 35 ملف Dart |
 | `package:http` | PASS | `pubspec.yaml` + `core/services/api_client.dart` يبني كل نداء عبر `http.Request` |
 | `shared_preferences` | PASS | `core/services/session_storage.dart` (التوكن، المستخدم، Onboarding، اللغة، الوضع الليلي) |
 | `flutter_launcher_icons` | PASS | مُعرَّف في `pubspec.yaml` + أيقونات `mipmap-*` مولّدة فعلياً من `assets/icon/app_icon.png` |
 | Splash Screen | PASS | `flutter_native_splash` + `SplashScreen` متحركة داخل التطبيق |
-| Laravel | PASS | `Backend/` — Laravel 11، 40 صنفاً |
+| Laravel | PASS | `backend/` — Laravel 11، 40 صنفاً |
 | PHP | PASS | `composer.json` يتطلب `php ^8.2` |
 | REST API | PASS | `routes/api.php` + `docs/03-ENDPOINTS.md` (٢٧ نقطة) |
 | Laravel Validation | PASS | 7 Form Requests + `validate()` داخل المتحكمات |
@@ -33,7 +33,7 @@
 | المنتجات في MySQL | PASS | `products` migration + `ProductSeeder` (١٠ منتجات بصور حقيقية) |
 | التصنيفات في MySQL | PASS | `categories` migration + `CategorySeeder` (٦ تصنيفات) |
 | التفاصيل من قاعدة البيانات | PASS | `ProductController::show` باستعلام على `products` |
-| خدمة الصور | PASS | `Backend/public/products/*.png` + `asset()` في `ProductResource` |
+| خدمة الصور | PASS | `backend/public/products/*.png` + `asset()` في `ProductResource` |
 
 ---
 

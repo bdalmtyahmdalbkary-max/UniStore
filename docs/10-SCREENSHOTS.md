@@ -196,8 +196,8 @@ AppBar + زر تحديث، عدّاد `N عناصر`، رابط `تصفّح ال
 
 | الملف | الاستخدام |
 |-------|-----------|
-| `Frontend/assets/icon/app_icon.png` | أيقونة التطبيق (لمولّد `flutter_launcher_icons`) |
-| `Backend/public/products/*.png` | ١٠ صور منتجات تُخدم عبر الـAPI |
-| `Backend/public/products/logo.png` | نسخة شعار من نفس الأصل |
+| `mobile/assets/icon/app_icon.png` | أيقونة التطبيق (لمولّد `flutter_launcher_icons`) |
+| `backend/public/products/*.png` | ١٠ صور منتجات تُخدم عبر الـAPI |
+| `backend/public/products/logo.png` | نسخة شعار من نفس الأصل |
 
 **لماذا لا توجد صور منتجات داخل Flutter؟** لأن المتطلب الأكاديمي يمنع البيانات الثابتة داخل التطبيق؛ الصور تُبنى مساراتها على الخادم وتصل عبر `image_url` كاملاً.
